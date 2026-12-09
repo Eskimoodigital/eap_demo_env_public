@@ -1,0 +1,13 @@
+/* WHICH THEME THE CONSOLE IS WEARING. This file is a POINTER, and the line
+   below is the whole switch: it names the theme the console is wearing.
+
+   index.html links tokens.css and always has, so the themes could be swapped
+   without touching the markup. It is an @import rather than a copy of the
+   chosen theme for one reason: a stylesheet's relative URLs resolve against
+   ITS OWN url, so the @font-face lines in themes/ can say ../fonts/ and be
+   right, where a copy sitting here would have to say fonts/ and would stop
+   being a copy. Keeping it a pointer means there is exactly one text of each
+   theme and nothing to drift.
+
+   Themes live in themes/. This kit publishes one of them. */
+@import url("themes/signalbox.css");

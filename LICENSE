@@ -1,0 +1,60 @@
+Signal Box agent kit — evaluation licence
+
+Copyright (c) 2026 EVA Networks. All rights reserved.
+
+This software is proprietary. It is supplied to you for the purpose of
+evaluating EVA Networks' products, and for no other purpose.
+
+PERMISSION
+
+   You may use this software, install it, deploy it on machines and cloud
+   accounts you control, run it, read it, and evaluate it, for as long as EVA
+   Networks continues to supply it to you. You may make the copies that use
+   requires — a clone on each machine, a mirror your own deployment can reach,
+   a backup.
+
+NOT PERMITTED
+
+   You may not redistribute this software, in whole or in part, to anyone
+   outside your own organisation, whether or not for a fee, and whether as
+   source, as a build, or as part of anything else.
+
+   You may not create derivative works. Configuring the software, giving it
+   your own values, and changing settings in order to evaluate it is use, not
+   a derivative work; publishing a modified version of it is not.
+
+   You may not remove or alter this notice, or any copyright, authorship or
+   provenance notice in the files supplied with it, including PROVENANCE.md.
+
+   The EVA Networks name, logo and brand assets are not licensed by this
+   document. Where any are present in these files, they remain EVA Networks'
+   and may not be used to identify anything other than EVA Networks' own
+   products.
+
+NO WARRANTY
+
+   THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IT IS A DEMONSTRATION
+   RIG AND IS NOT INTENDED FOR PRODUCTION USE. IN NO EVENT SHALL EVA NETWORKS
+   BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+   CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THIS
+   SOFTWARE OR ITS USE.
+
+   You are responsible for what you deploy. The console this kit installs has
+   no authentication of any kind and runs an agent that executes shell commands
+   on the machine it is installed on; restricting access to it, and to the
+   machines you build with it, is yours to do. See README.md.
+
+THIRD-PARTY SOFTWARE
+
+   This kit installs software it does not own and does not license to you —
+   among others Python, Node.js, FastAPI, uvicorn and Anthropic's Claude Code
+   CLI — each under its own terms, from its own source, at install time. The
+   fonts supplied under app/static/fonts/ carry the SIL Open Font License,
+   version 1.1, whose text and the copyright notice of each family are in
+   app/static/fonts/OFL.txt. Those fonts are licensed to you under that
+   licence and not by this document, and nothing above restricts what it
+   grants you in them.
+
+If you need terms other than these, ask EVA Networks.

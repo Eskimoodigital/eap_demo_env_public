@@ -1,0 +1,53 @@
+#!/bin/bash
+# Bootstraps one Signal Box demonstration target. Rendered by terraform from
+# the target module, which reads the listener out of the kit's own
+# targets/listener.py - so the code below is not a copy maintained here.
+#
+# It installs nothing and fetches nothing. python3 ships with Amazon Linux
+# 2023, and this instance has no public address and no NAT gateway, so a
+# bootstrap that needed either would never finish. That is also why the
+# listener arrives inline: see the module's own header.
+#
+# Every path, the unit name and the service account match what
+# install/target.sh writes on a machine built by hand, so install/doctor.sh and
+# anyone reading the box sees one layout rather than two.
+set -euxo pipefail
+
+install -d -m 0755 /opt/signalbox-target
+
+# A QUOTED heredoc. Unquoted, the shell would expand the listener's own text on
+# the way to disk, and that text is full of characters the shell cares about.
+cat > /opt/signalbox-target/listener.py <<'PYEOF'
+${listener_source}
+PYEOF
+chmod 0644 /opt/signalbox-target/listener.py
+
+%{ if create_user ~}
+# An unprivileged account with no home, no password and no shell. The listener
+# needs nothing but a socket above 1024.
+id -u ${run_user} >/dev/null 2>&1 || useradd --system --no-create-home --shell /sbin/nologin ${run_user}
+%{ else ~}
+# Running as root is a decision, not an accident: port ${service_port} is below
+# 1024 and nothing else can bind it. install/target.sh says the same thing out
+# loud when it installs a unit for such a port.
+%{ endif ~}
+
+cat > /etc/systemd/system/signalbox-target-${service_name}.service <<'UNITEOF'
+[Unit]
+Description=Signal Box demo target ${service_name}
+After=network.target
+
+[Service]
+Environment=SERVICE_NAME=${service_name}
+Environment=SERVICE_PORT=${service_port}
+ExecStart=/usr/bin/python3 /opt/signalbox-target/listener.py
+Restart=always
+User=${run_user}
+
+[Install]
+WantedBy=multi-user.target
+UNITEOF
+chmod 0644 /etc/systemd/system/signalbox-target-${service_name}.service
+
+systemctl daemon-reload
+systemctl enable --now signalbox-target-${service_name}

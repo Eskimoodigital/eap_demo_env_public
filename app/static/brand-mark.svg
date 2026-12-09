@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 703 703" role="img"
+     aria-label="Signal Box">
+  <title>Signal Box</title>
+  <!-- A COLOUR-LIGHT SIGNAL SHOWING DANGER.
+
+       The lamp that is lit is the red one, and that is the argument rather
+       than a detail: a signal sits at danger until something clears the route
+       for a specific train, which is exactly what an EAP is and exactly what
+       this page reports on. A mark showing "proceed" would say the opposite of
+       the product.
+
+       The two dark lamps are drawn, not omitted. A signal head with one lamp
+       is a lamp; a signal head with three, two of them unlit, is a signal, and
+       the thing being demonstrated is that the other two are reachable only
+       when something grants them.
+
+       Flat shapes, no gradient or filter, so it holds at the 120px the bar
+       sizes it to and the 72px of the mobile rule. Colours are the theme's own
+       values, written literally because an SVG loaded through <img> gets no
+       custom properties from the page. -->
+
+  <!-- the post -->
+  <rect x="325" y="404" width="53" height="243" fill="#27372F"/>
+  <rect x="268" y="629" width="167" height="32" rx="8" fill="#27372F"/>
+
+  <!-- the head: housing, with the hood that keeps sun off the lenses -->
+  <rect x="236" y="44" width="231" height="386" rx="26" fill="#101A18"
+        stroke="#53705F" stroke-width="10"/>
+
+  <!-- DANGER, lit. The halo is a flat disc under the lens rather than a blur
+       filter, so it survives being rasterised at any size. -->
+  <circle cx="351" cy="134" r="72" fill="#F0675C" opacity=".22"/>
+  <circle cx="351" cy="134" r="46" fill="#F0675C"/>
+  <circle cx="351" cy="134" r="46" fill="none" stroke="#16211E" stroke-width="7"/>
+
+  <!-- caution, unlit -->
+  <circle cx="351" cy="240" r="46" fill="#1E2C28" stroke="#364B43" stroke-width="7"/>
+
+  <!-- proceed, unlit -->
+  <circle cx="351" cy="346" r="46" fill="#1E2C28" stroke="#364B43" stroke-width="7"/>
+
+  <!-- the hood over the top lamp, the detail that makes it read as a signal
+       rather than three dots in a box -->
+  <path d="M236 92 q115-44 231 0" fill="none" stroke="#53705F"
+        stroke-width="10" stroke-linecap="round"/>
+</svg>

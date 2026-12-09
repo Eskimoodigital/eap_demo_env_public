@@ -1,0 +1,167 @@
+/* SIGNAL BOX -- the console's active skin, and not the EVA brand.
+
+   WHY THIS EXISTS. The agent console is demonstrated to customers alongside
+   EVA's own product. Dressed in the EVA brand it reads as EVA shipping it,
+   which is the confusion this file removes. A recorded decision, taken after
+   reviewing four alternatives against the live page: Signal Box.
+
+   THE IDEA. A signal box decides which train may take which route, and refuses
+   the rest. It is the oldest machine built for the question this page asks,
+   and it is where red, amber and green got their meanings in the first place.
+   So the status language here is borrowed rather than invented, and the mark
+   is a colour-light signal showing DANGER -- closed until something grants the
+   route, which is what an EAP is.
+
+   HOW IT RELATES TO tokens.css. That file is a pointer: it @imports whichever
+   theme in this directory is active, so there is exactly one text of each
+   theme and nothing to drift. This kit publishes this one. The console's own
+   test suite -- which is not published with it -- asserts that EVERY recorded
+   theme clears the contrast floors, not just the active one.
+
+   NOT BEING MISTAKEN FOR EVA IS THE WHOLE POINT, AND IT IS THE HARDEST THING
+   TO GET RIGHT HERE. This is a dark theme, and a dark console with a
+   lit accent is the silhouette EVA already owns: this ground is 1.14:1 against
+   EVA's Cosmos, which is to say about equally dark. The separation therefore
+   has to come from hue, and it is checked rather than hoped for. The proceed
+   lamp started as a true signal green #56B86F and was moved to this
+   yellow-green because #56B86F measured only 45 degrees from EVA's Turquoise
+   -- close enough to read as a tint of it across a room. #8CC63F is 94 degrees
+   away, and the ground is a bottle green rather than a navy. */
+
+/* TYPE. Three faces, each with one job, all three SHIPPED LOCALLY rather than
+   hot-linked: this page has no route back to a control plane and must not
+   depend on one for its typography, and a demo venue that blocks a font CDN
+   would otherwise silently fall back to Inter in front of a customer. All
+   three are Open Font License, so they travel in the repository.
+
+     Oswald         the wordmark. A condensed signage face -- the lettering on
+                    a station running-in board. Variable, 400-600.
+     Chivo          interface text. A grotesk that holds up small and dense.
+     IBM Plex Mono  addresses, ports, instance ids.
+
+   Inter stays as the fallback behind all three, and behind any theme this
+   console wears. */
+@font-face { font-family:"Oswald"; src:url("../fonts/Oswald.woff2") format("woff2");
+             font-weight:400 600; font-display:swap }
+@font-face { font-family:"Chivo"; src:url("../fonts/Chivo-Regular.woff2") format("woff2");
+             font-weight:400; font-display:swap }
+@font-face { font-family:"Chivo"; src:url("../fonts/Chivo-Medium.woff2") format("woff2");
+             font-weight:500; font-display:swap }
+@font-face { font-family:"Chivo"; src:url("../fonts/Chivo-Bold.woff2") format("woff2");
+             font-weight:700; font-display:swap }
+@font-face { font-family:"IBM Plex Mono"; src:url("../fonts/IBMPlexMono-Regular.woff2") format("woff2");
+             font-weight:400; font-display:swap }
+@font-face { font-family:"IBM Plex Mono"; src:url("../fonts/IBMPlexMono-Medium.woff2") format("woff2");
+             font-weight:500; font-display:swap }
+@font-face { font-family:"Inter"; src:url("../fonts/InterVariable.woff2") format("woff2");
+             font-weight:100 900; font-display:swap }
+
+:root{
+  /* THE SIGNALLING PALETTE. Three lamps and the box they sit in. */
+  --box:#16211E;        /* the signal box's own dark green. The ground. */
+  --proceed:#8CC63F;    /* clear. Activity, intent, primary interaction. */
+  --danger:#F0675C;     /* stop. Warnings and refusals. */
+  --caution:#F2B134;    /* the amber between them. Decorative and labels. */
+
+  --bg:#16211E;
+  --txt:#F2EFE7; --body:#CBD6CE; --mut:#93A49A;
+
+  /* ONE activity colour, and the reason is on record: the console this page
+     grew from carried a separate --cta beside its --cyan, so "active" and
+     "primary action" were two hues that looked like one mistake. Every alias
+     the markup speaks resolves to the one proceed lamp, and a test pins it. */
+  --cyan:#8CC63F; --cyan2:#8CC63F; --teal:#8CC63F; --cta:#8CC63F;
+  --emerald:#8CC63F;
+  --rose:#F0675C;        /* refusals and errors are the danger lamp */
+  --amber:#F0675C;       /* not the caution lamp: see the note on --violet */
+
+  /* Surfaces go UP from the ground, as they did on EVA's Cosmos: a raised
+     panel on a dark ground is lighter than what it sits on. */
+  --surface:#1E2C28; --surface-raised:#27372F;
+  --card:#16211E; --card2:#1E2C28; --rail:#1E2C28;
+
+  /* Hairlines, also lighter than the ground. Measured against it:
+       --ghost 1.77:1 (a visible hairline)   --line-strong 3.03:1
+     --ghost also paints the 1px grid gap between the panes, so it has to
+     be seen rather than merely present. */
+  --ghost:#364B43; --line-strong:#53705F; --mist:#53705F;
+
+  /* The caution lamp is the decorative accent and the colour of the identity
+     line, which is why --amber above is the DANGER lamp instead: amber here
+     would put the same hue on a warning and on a label that is not one. The
+     page reads the foreground for each filled ground out of a token rather
+     than remembering it -- a mechanism carried over from the page this skin
+     replaced, so that a white-on-accent pairing cannot be reached by accident.
+       Box on Proceed 7.26:1 · Box on Danger 5.35:1 · Caution on Box 8.75:1 */
+  --violet:#F2B134; --violet-text:#F2B134;
+  --on-turquoise:#0E1714; --on-coral:#16211E; --on-caution:#16211E;
+
+  --font-display:"Oswald","Chivo","Inter",system-ui,sans-serif;
+  --font:"Chivo","Inter",system-ui,-apple-system,sans-serif;
+  --font-data:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+
+  /* GEOMETRY, SPACING, TYPE SCALE AND MOTION ARE THE EARLIER PAGE'S VALUES,
+     UNCHANGED AND DELIBERATELY NOT RE-DESIGNED. The decision was a colour
+     scheme. Every radius, step, size and duration below is the one the page
+     was built and reviewed against, so this skin cannot be blamed for a layout
+     regression, and switching themes stays a one-file operation. */
+  --maxw:1680px; --topbar-clear:5rem;
+  --r-badge:4px; --r-input:6px; --r-btn:6px; --r-card:10px; --r-card-lg:14px;
+  --r-card-xl:16px; --r-pill:20px; --r-control:8px;
+
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-6:24px; --s-8:32px;
+  --s-12:48px; --s-16:64px; --s-24:96px;
+
+  --fs-micro:.625rem; --fs-label:.6875rem; --fs-xs:.75rem; --fs-small:.8125rem;
+  --fs-mono:.8125rem; --fs-body:.9375rem; --fs-body-lg:1rem; --fs-h3:1.25rem;
+  --fs-stat:2.6rem;
+  --lh-tight:1.1; --lh-snug:1.25; --lh-body:1.65;
+
+  --ease-out:cubic-bezier(.22,1,.36,1); --ease-in-out:cubic-bezier(.65,0,.35,1);
+  --dur-fast:140ms; --dur-base:220ms; --dur-slow:420ms;
+
+  /* A lamp glows; this is the one place the metaphor earns a shadow. */
+  --glow-pulse:0 0 14px rgba(140,198,63,.30);
+  --glow-pulse-lg:0 0 28px rgba(140,198,63,.40);
+  --glow-pulse-svg:drop-shadow(0 0 10px rgba(140,198,63,.50));
+  --ring-focus:0 0 0 3px rgba(140,198,63,.28);
+}
+
+/* --- BRAND SURFACES ---------------------------------------------------------
+   A few rules, not a redesign. They live in the theme rather than in
+   index.html so that re-skinning the console stays ONE file plus a mark.
+
+   THESE RULES MUST BEAT index.html's INLINE <style>, which the browser reads
+   after this file. Tying on source order would lose, so each selector below is
+   deliberately more specific than the one it overrides. Where that is not
+   done the symptom is silent: `.call.refused .verdict` ties, and the refusal
+   chips render as --rose text on a --rose fill, which is an invisible
+   verdict. */
+
+/* The bar is the box's own panel: darker than the diagram it oversees, with a
+   lamp rail beneath it rather than a hairline. */
+body > .bar{
+  background:#101A18;
+  border-bottom:1px solid var(--ghost);
+  box-shadow:inset 0 -3px 0 -1px var(--proceed);
+}
+body > .bar .wordmark{
+  font-family:var(--font-display);font-weight:500;letter-spacing:.005em;
+}
+body > .bar .label{color:var(--caution)}
+
+/* REFUSALS ARE THE STORY, so they take the one treatment nothing else on the
+   page uses and the successes go quiet. The page already names every outcome
+   in words, so colour is the second channel here rather than the only one --
+   which is what makes a filled chip against muted text safe for a reader who
+   cannot separate the two hues. Chosen over colouring both verdicts after
+   looking at them side by side: red-for-success read as an error. */
+.ev.call.ok{border-color:color-mix(in srgb,var(--line-strong) 45%,transparent)}
+.ev.call.ok .verdict{color:var(--mut);font-weight:400}
+.ev.call.refused{border-color:color-mix(in srgb,var(--danger) 60%,transparent)}
+.ev.call.refused .verdict{
+  color:var(--on-coral);background:var(--danger);
+  padding:2px 7px;border-radius:var(--r-badge);font-weight:600;
+}
+.sess .v.verdict-ok,.pane .verdict-ok{color:var(--mut)}
+.sess .v.verdict-bad,.pane .verdict-bad{color:var(--danger);font-weight:600}

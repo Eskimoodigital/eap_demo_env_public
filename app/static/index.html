@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal Box · Agent Demo</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  *{box-sizing:border-box}
+  /* THE `hidden` ATTRIBUTE HAS TO WIN, and without this it does not: a class
+     selector that sets `display` beats the browser's own [hidden]{display:none}.
+     So an element carrying both renders regardless of what set it hidden,
+     which is every panel here that hides itself when the thing it describes
+     is absent. The rule below is what all of them depend on. */
+  [hidden]{display:none !important}
+  html{font-size:clamp(16px, 0.1vw + 14.5px, 18px)}
+  body{
+    margin:0;background:var(--bg);color:var(--body);
+    font-family:var(--font);font-size:var(--fs-body);
+    line-height:var(--lh-body);-webkit-font-smoothing:antialiased;
+    /* NO SYNTHETIC BOLDING. A weight this page asks for has to come from a
+       real font file rather than being smeared on by the rendering engine.
+       Set here rather than left to memory. */
+    font-synthesis-weight:none;
+    height:100vh;display:flex;flex-direction:column;overflow:hidden;
+  }
+  /* The browser surfaces the design still owns. */
+  ::selection{background:var(--cyan);color:var(--on-turquoise)}
+  :focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:2px}
+  *{scrollbar-color:var(--line-strong) transparent;scrollbar-width:thin}
+  *::-webkit-scrollbar{width:10px;height:10px}
+  *::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:var(--r-pill);
+    border:3px solid var(--bg)}
+
+  h1,h2{font-weight:500;margin:0;letter-spacing:-0.01em}
+  .label{
+    font-size:var(--fs-label);font-weight:500;text-transform:uppercase;
+    letter-spacing:.14em;color:var(--mut);
+  }
+  .mono{font-family:var(--font-data);
+    font-variant-numeric:tabular-nums}
+
+  /* --- the bar ------------------------------------------------------------- */
+  .bar{
+    display:flex;align-items:center;gap:var(--s-6);flex-wrap:wrap;flex:none;
+    padding:var(--s-2) var(--s-4);border-bottom:1px solid var(--ghost);
+  }
+  /* THE ACTIVE THEME'S MARK, whichever that is.
+     120px AND THE BAR SIZED AROUND IT ARE KEPT FROM AN EARLIER SINGLE-BRAND
+     PAGE, and they are still the right numbers even though the rule that
+     produced them no longer applies. That brand's own guidance set its full
+     lockup's minimum at 120px and forbade recolouring, cropping to a
+     symbol-only mark, and effects; the bar was built around the mark rather
+     than squeezing it into a toolbar, which is the thing that guidance
+     actually ruled out. This theme's mark is a drawing of this repository's
+     own, so none of that binds it -- but a mark that sets the masthead's
+     height is a better bar than one wedged into it, so the geometry stays on
+     its merits. */
+  .brand-mark{width:120px;height:120px;flex:none;display:block;object-fit:contain}
+  @media (max-width:860px){.brand-mark{width:72px;height:72px}}
+  .wordmark{font-size:var(--fs-h3);color:var(--txt)}
+  .bar .who{display:flex;flex-direction:column;gap:var(--s-1);min-width:0}
+  .bar-spacer{flex:1}
+  .facts{display:flex;gap:var(--s-6);flex-wrap:wrap}
+  .facts div{display:flex;flex-direction:column;gap:var(--s-1)}
+  .facts .v{font-family:var(--font-data);
+    font-size:var(--fs-small);color:var(--body)}
+  .facts .v.sig{color:var(--cyan)}
+
+  /* --- panes --------------------------------------------------------------- */
+  .panes{flex:1;display:grid;gap:1px;background:var(--ghost);min-height:0}
+  @media (min-width:1100px){
+    /* THE BRIEF COLLAPSES, THE EVIDENCE PANE NEVER DOES. Open, the two
+       columns are 4fr/5fr; collapsed, the Brief becomes a fixed rail and gives
+       every pixel it was using to the evidence beside it. The rail is a real
+       width rather than 0 so the way back is always on screen -- a pane that
+       vanishes entirely is one a presenter cannot reopen in front of an
+       audience. Driven by [data-left] on .panes, which panes.js sets; with JS
+       off the attribute is absent and this is the plain two-column grid. */
+    .panes{grid-template-columns:minmax(0,4fr) minmax(0,5fr)}
+    .panes[data-left="shut"]{grid-template-columns:var(--rail) minmax(0,9fr)}
+  }
+  @media (max-width:1100px){
+    body{height:auto;overflow:auto}
+    .panes{grid-template-columns:1fr;gap:var(--s-4);background:none;
+      padding:var(--s-4)}
+    .pane{border:1px solid var(--ghost);border-radius:var(--r-card)}
+  }
+  .pane{background:var(--bg);display:flex;flex-direction:column;min-height:0;min-width:0}
+  .pane > header{
+    display:flex;align-items:center;gap:var(--s-2);flex-wrap:wrap;flex:none;
+    padding:var(--s-2) var(--s-4);border-bottom:1px solid var(--ghost);
+  }
+  .pane > header h2{font-size:var(--fs-body)}
+  .pane > header .spacer{flex:1}
+  .pane > .body{flex:1;overflow-y:auto;padding:var(--s-4);display:flex;
+    flex-direction:column;gap:var(--s-2);min-height:0}
+  @media (max-width:1100px){.pane > .body{overflow:visible}}
+
+  /* --- collapsing a side pane ----------------------------------------------
+     The toggle lives in the pane's own header rather than on a global bar:
+     the control that shuts a thing belongs on the thing, and it is then
+     exactly where the eye already is when the pane is in the way. */
+  .panes{--rail:46px}
+  .pane-toggle{
+    flex:none;padding:4px 8px;line-height:1;background:transparent;
+    color:var(--mut);border:1px solid transparent;
+    font-size:var(--fs-small);font-variant-numeric:tabular-nums}
+  .pane-toggle:hover{color:var(--txt);border-color:var(--line-strong)}
+  /* ONE GLYPH, ROTATED. The markup always carries a right-pointing triangle
+     and these rules aim it: toward the edge the pane will go to while it is
+     open, back toward the middle once it is shut, and downward in the stacked
+     layout where "left" and "right" have stopped meaning anything. Keeping
+     direction here rather than in JS means the arrow cannot disagree with the
+     data-shut attribute that drives everything else. */
+  .pane-toggle .chev{display:inline-block;transition:transform var(--dur-fast) var(--ease-out)}
+  @media (min-width:1100px){
+    .pane-toggle[data-side="left"] .chev{transform:rotate(180deg)}
+    .pane[data-shut="yes"] .pane-toggle[data-side="left"] .chev{transform:none}
+    .pane-toggle[data-side="right"] .chev{transform:none}
+    .pane[data-shut="yes"] .pane-toggle[data-side="right"] .chev{transform:rotate(180deg)}
+  }
+  @media (max-width:1100px){
+    .pane-toggle .chev{transform:rotate(90deg)}
+    .pane[data-shut="yes"] .pane-toggle .chev{transform:none}
+  }
+  /* Visually hidden, still read aloud: the button's own name changes with its
+     state, so a screen reader hears "Collapse Brief" / "Show Brief" rather
+     than an angle bracket. */
+  .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+    clip-path:inset(50%);white-space:nowrap;border:0}
+
+  @media (min-width:1100px){
+    .pane[data-shut="yes"] > .body{display:none}
+    .pane[data-shut="yes"] > header{
+      flex-direction:column;flex-wrap:nowrap;align-items:center;justify-content:flex-start;
+      gap:var(--s-3);height:100%;padding:var(--s-2) 0;border-bottom:none}
+    /* Bottom-to-top, the usual reading direction for a vertical rail. */
+    .pane[data-shut="yes"] > header h2{
+      writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;
+      font-size:var(--fs-label);letter-spacing:.06em;text-transform:uppercase;
+      color:var(--mut)}
+    .pane[data-shut="yes"] > header .spacer{display:none}
+    /* The rail is a way back in, so the whole of it is the target, not just
+       the 24px button at the top of it. */
+    .pane[data-shut="yes"] > header{cursor:pointer}
+    .pane[data-shut="yes"]:hover > header h2,
+    .pane[data-shut="yes"]:hover .pane-toggle{color:var(--txt)}
+  }
+  /* Stacked, a rail makes no sense -- there are no columns to give width
+     back to. The toggle still earns its place by folding the pane to its
+     header, which is less scrolling past a prompt nobody is reading. */
+  @media (max-width:1100px){
+    .pane[data-shut="yes"] > .body{display:none}
+    .pane[data-shut="yes"] > header{border-bottom:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .pane-toggle .chev{transition:none}
+  }
+
+  /* --- controls ------------------------------------------------------------ */
+  textarea,select{
+    background:var(--surface);border:1px solid var(--ghost);
+    border-radius:var(--r-control);color:var(--txt);font:inherit;
+    font-family:var(--font-data);font-size:var(--fs-small);
+    line-height:1.6;padding:var(--s-2);resize:vertical;
+  }
+  select{font-family:inherit;padding:9px var(--s-2)}
+  textarea:focus,select:focus{outline:none;border-color:var(--cyan);
+    box-shadow:var(--ring-focus)}
+  #prompt{flex:1;min-height:14rem}
+  .field{display:flex;flex-direction:column;gap:var(--s-1);flex:none}
+  .rowline{display:flex;gap:var(--s-1);align-items:flex-end;flex-wrap:wrap;flex:none}
+  .rowline .field{flex:1;min-width:140px}
+  button{
+    font:inherit;font-size:var(--fs-small);font-weight:500;cursor:pointer;
+    border-radius:var(--r-control);padding:10px var(--s-3);
+    border:1px solid transparent;
+    transition:background var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out);
+  }
+  /* CONTRAST ON THE PRIMARY BUTTON, measured: the dark ground on the accent
+     is 8.84:1, and white on the same accent is 2.13:1 and is never used. */
+  .btn-primary{background:var(--cyan);color:var(--on-turquoise)}
+  .btn-primary:hover{background:color-mix(in srgb,var(--cyan) 84%,var(--txt))}
+  .btn-primary:disabled{opacity:.42;cursor:not-allowed}
+  .btn-ghost{background:transparent;color:var(--body);border-color:var(--line-strong)}
+  .btn-ghost:hover{border-color:var(--cyan);color:var(--txt)}
+  .btn-ghost:disabled{opacity:.4;cursor:not-allowed}
+  .chip{
+    font:inherit;font-size:var(--fs-label);font-weight:500;letter-spacing:.08em;
+    text-transform:uppercase;cursor:pointer;border-radius:var(--r-pill);
+    padding:var(--s-1) 10px;border:1px solid var(--ghost);background:transparent;
+    color:var(--mut);transition:all var(--dur-fast) var(--ease-out);
+  }
+  .chip:hover{border-color:var(--line-strong);color:var(--body)}
+  .chip[aria-pressed="true"]{border-color:var(--cyan);color:var(--txt);
+    background:color-mix(in srgb,var(--cyan) 12%,transparent)}
+  .set{display:flex;gap:var(--s-1);flex-wrap:wrap;align-items:center}
+  /* Two chip groups sat flush against each other and read as one six-item
+     row. They ask different questions -- WHICH source, then which track
+     within it -- so a rule separates them, and the track group disappears
+     entirely for a source that has no tracks. */
+  #tracks{padding-left:var(--s-2);margin-left:var(--s-1);
+    border-left:1px solid var(--ghost)}
+
+  /* THE FRAMEWORK CAVEAT. Coral is the brand's warning hue and clears AA on
+     Cosmos at 6.77:1, so the text carries the signal with a rule -- it does
+     not need a filled box, which made the disclaimers the loudest thing on
+     the old page. */
+  .caveat{border-left:1px solid var(--rose);padding-left:var(--s-3);flex:none;
+    font-size:var(--fs-small);color:var(--body);line-height:1.5}
+  .caveat .label{color:var(--rose);display:block;margin-bottom:var(--s-1)}
+
+  /* --- the evidence feed ---------------------------------------------------- */
+  /* NARRATION IS THE SPINE, CALLS PUNCTUATE IT. The adapter already interleaves
+     them -- adapters/claude-code/run.py translate() walks each assistant
+     message's content blocks in order -- so this is a rendering decision, not a
+     new data source. The old page gave a text event and a tool_result the same
+     monospace row and told them apart by hue, which made the agent's own words
+     the least legible thing in a pane that is mostly its words.
+     NO TYPEWRITER EFFECT: Claude Code emits a whole text BLOCK at a time, not
+     tokens, so animating characters would invent a stream that does not exist. */
+  .ev{flex:none}
+  .ev-text{
+    font-size:var(--fs-small);color:var(--txt);line-height:1.6;
+    padding-left:var(--s-3);border-left:1px solid var(--line-strong);
+    max-width:62ch;white-space:pre-wrap;word-break:break-word;
+  }
+  .ev-enrolment{font-size:var(--fs-label);color:var(--mut)}
+  .ev-done{font-size:var(--fs-label);color:var(--mut);font-style:italic}
+  .ev-error{
+    font-size:var(--fs-small);color:var(--rose);line-height:1.5;
+    padding-left:var(--s-3);border-left:1px solid var(--rose);
+  }
+  .call{
+    display:grid;gap:var(--s-1) var(--s-2);grid-template-columns:1fr auto;
+    align-items:baseline;border:1px solid var(--ghost);
+    border-radius:var(--r-control);padding:9px var(--s-2);background:var(--surface);
+  }
+  .call .what{font-family:var(--font-data);
+    font-size:var(--fs-small);color:var(--body);word-break:break-all}
+  .call .said{font-family:var(--font-data);
+    font-size:var(--fs-small);color:var(--mut);grid-column:1;word-break:break-word}
+  .call .verdict{font-size:var(--fs-label);font-weight:500;letter-spacing:.1em;
+    text-transform:uppercase;grid-row:1;grid-column:2;white-space:nowrap}
+  .call.ok{border-color:color-mix(in srgb,var(--cyan) 45%,transparent)}
+  .call.ok .verdict{color:var(--cyan)}
+  .call.refused{border-color:color-mix(in srgb,var(--rose) 55%,transparent)}
+  .call.refused .verdict{color:var(--rose)}
+  .call.live{border-color:var(--cyan)}
+  .call.live .verdict{color:var(--cyan)}
+
+  /* The agent between blocks: the narration's OWN left rule continuing past
+     the last thing it wrote, breathing. The page already uses that rule to
+     mean "the agent is speaking here", so the indicator costs no new
+     vocabulary -- and a spinner would imply a measurable operation, which a
+     model producing its next block is not. */
+  .thinking{flex:none;padding-left:var(--s-3);min-height:2rem;position:relative;
+    display:flex;align-items:center}
+  .thinking::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;
+    background:var(--cyan);animation:breathe 1.7s var(--ease-in-out) infinite}
+  .thinking em{font-style:normal;font-size:var(--fs-label);color:var(--mut);
+    letter-spacing:.14em;text-transform:uppercase}
+  @keyframes breathe{0%,100%{opacity:.22}50%{opacity:1}}
+
+  .nothing{
+    flex:none;color:var(--mut);font-size:var(--fs-small);line-height:1.6;
+    border:1px dashed var(--line-strong);border-radius:var(--r-card);
+    padding:var(--s-4);text-align:center;
+  }
+  .nothing strong{display:block;color:var(--txt);font-weight:500;
+    margin-bottom:var(--s-1)}
+
+  /* --- a sweep report in the evidence pane ---------------------------------- */
+  .sess{flex:none;display:flex;gap:var(--s-4);flex-wrap:wrap;
+    padding-bottom:var(--s-2);border-bottom:1px solid var(--ghost)}
+  .sess div{display:flex;flex-direction:column;gap:var(--s-1)}
+  .sess .v{font-family:var(--font-data);
+    font-size:var(--fs-small);color:var(--body)}
+  .sess .v.good{color:var(--cyan)}
+  .sess .v.bad{color:var(--rose)}
+  /* The verdict leads the report, so its three states colour the fact it sits
+     in -- the same three rules, read in the place the answer actually is. */
+  .sess .v.verdict-ok{color:var(--cyan)}
+  .sess .v.verdict-bad{color:var(--rose)}
+  .sess .v.verdict-none{color:var(--mut)}
+  /* THE MOST CONSEQUENTIAL BLOCK ON THE PAGE. When the holder never starts
+     there is no lease, so the leased phase is the engine reporting it had
+     nothing to dial -- not the estate refusing. The old page never rendered
+     report.session at all, so that run read as nothing but red rows. */
+  .unwired{flex:none;border:1px solid var(--rose);border-radius:var(--r-card);
+    padding:var(--s-2) var(--s-3);font-size:var(--fs-small);line-height:1.55;
+    color:var(--body);background:color-mix(in srgb,var(--rose) 10%,transparent)}
+  .unwired b{color:var(--txt);font-weight:500}
+  .phase{flex:none;display:flex;flex-direction:column;gap:var(--s-1);
+    margin-top:var(--s-2)}
+  .phase > .label{padding-bottom:var(--s-1)}
+  .phase.leased{padding-left:var(--s-2);border-left:2px solid var(--cyan)}
+  .phase.leased > .label{color:var(--cyan)}
+  .srow{display:grid;gap:var(--s-1) var(--s-2);align-items:baseline;
+    grid-template-columns:minmax(0,1fr) auto auto;
+    padding:var(--s-2);border-radius:6px;background:var(--surface)}
+  .srow .t{font-family:var(--font-data);
+    font-size:var(--fs-small);color:var(--txt)}
+  .srow .d{font-family:var(--font-data);
+    font-size:var(--fs-label);color:var(--mut);grid-column:1;word-break:break-word}
+  .srow .o{font-family:var(--font-data);
+    font-size:var(--fs-small);grid-row:1;grid-column:2;text-align:right}
+  .srow .m{font-family:var(--font-data);
+    font-size:var(--fs-label);color:var(--mut);grid-row:1;grid-column:3;
+    text-align:right;min-width:5rem;font-variant-numeric:tabular-nums}
+  .o-connected{color:var(--cyan)}
+  .o-timeout{color:var(--mut)}
+  .o-reset{color:var(--cyan)}
+  .o-local{color:var(--mut);font-style:italic}
+  .o-error{color:var(--rose)}
+  .o-skipped{color:var(--rose)}
+  /* AGREEMENT IS ITS OWN CHANNEL, not a recolouring of the outcome. Fusing
+     them is what made "expected timeout, observed timeout" render red whenever
+     the row sat outside the lease -- a correct result shown as a failure. */
+  .srow.held{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cyan) 45%,transparent)}
+  .srow.broke{box-shadow:inset 0 0 0 1px var(--rose)}
+
+  /* THREE VERDICT STATES, NOT TWO. "no expectations stated" is neither a pass
+     nor a failure, and with the target field shipping empty it is the common
+     one -- so it gets its own muted treatment rather than borrowing either
+     colour. See sweep_report.js:verdictOfReport. */
+  .verdict{flex:none;margin-top:var(--s-2);padding-top:var(--s-2);
+    border-top:1px solid var(--ghost);font-size:var(--fs-small)}
+  .verdict-ok{color:var(--cyan)}
+  .verdict-bad{color:var(--rose)}
+  .verdict-none{color:var(--mut)}
+  .origin{flex:none;font-size:var(--fs-label);color:var(--mut);line-height:1.5}
+
+  /* --- claimants ------------------------------------------------------------ */
+  .sw{border:1px solid var(--ghost);border-radius:var(--r-card);
+    padding:var(--s-2) var(--s-3);display:flex;flex-direction:column;
+    gap:var(--s-2);flex:none}
+  .sw h3{font-size:var(--fs-small);font-weight:500;margin:0;color:var(--txt)}
+  .sw .profile-tag{font-family:var(--font-data);
+    font-size:var(--fs-label);color:var(--cyan);word-break:break-word}
+  .sw .estate-tag{font-family:var(--font-data);
+    font-size:var(--fs-label);color:var(--mut)}
+  .sw textarea{min-height:9.5rem;font-size:var(--fs-small)}
+  .sweep-count{font-size:var(--fs-label);color:var(--mut)}
+  .show-report{align-self:flex-start;font-size:var(--fs-label);padding:6px 10px}
+
+  #eda-steps{list-style:none;margin:0;padding:0;display:flex;
+    flex-direction:column;gap:var(--s-1)}
+  #eda-steps li{
+    font-family:var(--font-data);font-size:var(--fs-label);
+    padding:var(--s-1) var(--s-2);border-radius:4px;background:var(--surface);
+  }
+  .step-agree{color:var(--cyan)}
+  .step-disagree{color:var(--rose)}
+  /* A row whose expectation the operator did not state: observed, not judged.
+     Muted rather than turquoise or coral -- see eda_render.js. */
+  .step-neutral{color:var(--mut)}
+
+  /* The caveats, stated ONCE per pane and always on screen. The old page
+     repeated the same two sentences in the Lambda panel and in every sweep
+     panel -- six boxes with two functions configured, which made the
+     disclaimers the loudest element on the page. In a console nothing scrolls
+     them into view at the right moment, so they live at the foot of the pane
+     they qualify. */
+  .foot{flex:none;border-top:1px solid var(--ghost);padding:var(--s-2) var(--s-4);
+    font-size:var(--fs-small);color:var(--mut);line-height:1.5}
+  .foot b{color:var(--rose);font-weight:500}
+
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;
+      transition-duration:.01ms !important}
+  }
+</style>
+</head>
+<body>
+  <header class="bar">
+    <!-- brand-mark.svg IS A COPY, not a mark of its own: the active theme's
+         drawing is copied here, so switching themes never edits this file.
+         This kit publishes one theme, so signalbox-logo.svg is the only
+         original beside it.
+
+         alt IS EMPTY ON PURPOSE, and that is a change from the EVA-only page.
+         It used to read "EVA" because the supplied mark WAS the EVA wordmark,
+         so it carried a name the text did not. This mark is pictorial -- a
+         signal -- and the identity is carried by the .label line directly
+         beside it. An alt that repeated it would be read out twice; an alt
+         naming a theme the page had been switched away from would be worse. -->
+    <img class="brand-mark" src="brand-mark.svg" alt="" width="703" height="703">
+    <div class="who">
+      <!-- THEME IDENTITY LINE. It names the theme this console is wearing, and
+           <title> names the same one; the two must never disagree. -->
+      <span class="label">Signal Box · agent demo</span>
+      <!-- THE h1 SAYS WHAT THE PAGE ANSWERS, not what it is called. The pair
+           read as "EVA EVA Agent Demo" when the mark carried the wordmark and
+           the heading repeated it; the rule survives the re-skin because the
+           label above is now the only place the identity is spelled out. -->
+      <h1 class="wordmark">What can this agent reach?</h1>
+    </div>
+    <div class="bar-spacer"></div>
+    <div class="facts">
+      <div><span class="label">Estate</span><span class="v" id="estate"></span></div>
+      <div><span class="label">Attribution grade</span><span class="v sig" id="grade"></span></div>
+      <!-- Hidden as a block when /api/config reports no instance (a laptop):
+           an absence is not an error, and a row reading "unknown" would look
+           like a fault in the demo. The address is here because it is what the
+           grade above it is a property of. -->
+      <div id="instance-row" hidden><span class="label">Running on</span>
+        <span class="v"><span id="instance-ip"></span> <span id="instance-id"></span></span></div>
+    </div>
+  </header>
+
+  <div class="panes">
+    <section class="pane" id="pane-brief">
+      <header><h2>Brief</h2><span class="spacer"></span>
+        <button class="pane-toggle" type="button" data-side="left"
+                aria-controls="pane-brief" aria-expanded="true">
+          <span class="chev" aria-hidden="true">&#9654;</span><span class="vh">Collapse Brief</span>
+        </button>
+      </header>
+      <div class="body">
+        <!-- Tall enough to show a realistic prompt in full: the point of this
+             page is that everything the agent knows is visible in an editable
+             box a sceptic can read and retype, not clipped behind a scrollbar. -->
+        <textarea id="prompt" spellcheck="false"></textarea>
+        <div class="rowline">
+          <div class="field">
+            <label class="label" for="framework">Framework</label>
+            <select id="framework"></select>
+          </div>
+          <button id="go" class="btn-primary">Run</button>
+          <button id="cancel" class="btn-ghost" disabled>Cancel</button>
+        </div>
+        <div class="caveat" id="caveat" hidden>
+          <span class="label">About this framework</span><span id="caveat-text"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane">
+      <header>
+        <!-- ONE EVIDENCE SURFACE, whatever produced the evidence. A report's
+             phases need this width and a narrow rail cannot give it, so
+             nothing is ever drawn inside the pane that started it. The
+             selector above is built by app.js from /api/config and stays empty
+             while there is nothing to select between. -->
+        <div class="set" id="sources"></div>
+        <div class="set" id="tracks">
+          <button class="chip" data-track="all" aria-pressed="true">All</button>
+          <button class="chip" data-track="say" aria-pressed="false">Narration</button>
+          <button class="chip" data-track="call" aria-pressed="false">Calls</button>
+        </div>
+        <div class="spacer"></div>
+        <span class="label mono" id="progress"></span>
+      </header>
+      <div class="body" id="transcript"></div>
+      <div class="foot"><b>Caveat</b> — a timeout is not a refusal. The sensor
+        drops rather than resets, so a sensor refusal, a missing attractor route
+        and a dead address all arrive here as the same observation. The deny log
+        adjudicates; this page only dials.</div>
+    </section>
+  </div>
+
+  <template id="sweep-panel">
+    <div class="sw">
+      <h3 class="sweep-label"></h3>
+      <span class="profile-tag"></span>
+      <span class="estate-tag"></span>
+      <!-- Was EMPTY ON PURPOSE (by request, 15 Oct 2026) because the targets were
+           typed by hand, which is why the placeholder has to teach the format
+           on its own. PREFILLED SINCE 24 Oct 2026, at the same request: the
+           deploy fills it from the plan's target rows so a demo starts by
+           pressing Run. The placeholder still earns its place - it is what a
+           viewer sees after clearing the box, and on any estate whose deploy
+           did not supply a list.
+           Addresses only, no third column: an expectation prefilled here
+           would decide the answer before the dial, and the sweep engine ships
+           that field empty deliberately so an ungraded run is the common case. -->
+      <textarea class="sweep-targets" rows="5" spellcheck="false"
+        placeholder="one target per line:  name  url  [expected]
+
+db     http://10.80.16.10:5432/   reset
+probe  http://10.80.32.10:9999/
+
+expected is optional -- leave it off to just see what happens.
+one of: connected reset timeout local error"></textarea>
+      <div class="rowline">
+        <button class="btn-primary sweep-go" disabled>Run sweep</button>
+        <span class="sweep-count"></span>
+      </div>
+    </div>
+  </template>
+
+  <script src="render.js"></script>
+  <script src="eda_render.js"></script>
+  <script src="sweep_render.js"></script>
+  <script src="sweep_report.js"></script>
+  <script src="app.js"></script>
+  <script src="panes.js"></script>
+</body>
+</html>

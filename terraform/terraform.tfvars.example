@@ -1,0 +1,71 @@
+# Copy to terraform.tfvars and edit. Two values have no default - admin_cidr
+# and key_name - and terraform will ask for them if this file is absent.
+#
+#   cp terraform.tfvars.example terraform.tfvars
+#   terraform init && terraform apply
+#
+# DO NOT COMMIT terraform.tfvars, and do not commit terraform state. State holds
+# every address and every id in the rig. It holds no private key - this
+# configuration creates no key pair - but it is still a map of your evaluation
+# environment.
+
+# YOUR OWN ADDRESS, and there is no default for it on purpose. This is the only
+# block allowed to reach the agent box's SSH and its console, and the console
+# has NO AUTHENTICATION of any kind: anything that can reach it can drive an
+# agent that holds your model credential. A /32 is the right answer unless you
+# know otherwise; 0.0.0.0/0 is refused.
+admin_cidr = "203.0.113.4/32"
+
+# An EC2 key pair that already exists in the region below. This configuration
+# creates none, and writes no private key to terraform state.
+key_name = "my-key"
+
+# The region. Anything will do; nothing here is region-specific.
+region = "us-east-1"
+
+# The block the whole rig is carved out of, one /20 per VPC. Change it if it
+# collides with something you already run - which is the only reason it is a
+# variable.
+base_cidr = "10.80.0.0/16"
+
+# The targets. One VPC and one instance each, so this list's length plus one is
+# how many VPCs get built. The name is what the listener puts in its own reply,
+# so two targets can never be confused in a transcript; the port is the one port
+# that target serves, and a dial to any other port on it is a dial nothing
+# should answer.
+targets = [
+  { name = "build-registry", port = 5000 },
+  { name = "data-api", port = 8000 },
+]
+
+# The console's port, opened to admin_cidr and nothing else.
+# console_port = 8080
+
+# WHERE THE AGENT BOX FETCHES THIS KIT FROM AT FIRST BOOT. It HAS a default -
+# this kit's own public repository, which a machine with no credentials can
+# clone unattended - so DELETING THE LINE BELOW is the normal thing to do, and
+# an apply with nothing but admin_cidr and key_name above then reaches a working
+# console.
+#
+# Set it if you are working from a private fork of the kit instead. Give a URL
+# this instance can clone WITHOUT being asked for anything: your own mirror, an
+# internal git host, or a URL carrying a token - accepting, in that last case,
+# that terraform state then holds the token. Or leave the step out and do it by
+# hand: the bootstrap only clones the kit and runs install/agent-box.sh, so you
+# can do both yourself over SSH.
+#
+# THE VALUE BELOW IS A PLACEHOLDER THAT TERRAFORM REFUSES, on purpose, and that
+# is why it is still here rather than being commented out. A copy of this file
+# that applied cleanly with an untested URL in it would fail on the instance,
+# minutes later, with nobody watching - the one failure this setting was shaped
+# to avoid. So the choice is forced here, before anything is built, in a message
+# that names this variable: delete the line to take the default, or put a URL
+# you have actually cloned.
+kit_repo_url = "REPLACE-ME-or-delete-this-line-to-take-the-default"
+
+# The branch or tag to fetch.
+# kit_ref = "main"
+
+# Extra tags on every resource. Useful for finding the rig again, and for a
+# teardown that has to be sure what it is deleting.
+# tags = { Owner = "me", Purpose = "signalbox-evaluation" }

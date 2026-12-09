@@ -1,0 +1,48 @@
+# What your own copy of this kit must not commit.
+#
+# The first thing most people do with a kit is put it in a repository of their
+# own, and two of the files terraform leaves beside `terraform/` should never
+# travel with it. Until this file existed the only thing standing in the way
+# was a paragraph in terraform.tfvars.example asking nicely, which is not a
+# control: a `git add -A` does not read prose.
+#
+#   terraform.tfvars   your admin CIDR, your key pair name, and - if you gave
+#                      kit_repo_url a URL with a token in it - that token.
+#   terraform state    a map of your evaluation environment: every VPC, subnet,
+#                      instance and address in it. It holds no private key,
+#                      because this configuration creates no key pair, which is
+#                      the only reassuring thing about it.
+#
+# terraform.tfvars.example IS COMMITTED and is deliberately not matched by the
+# rule below: `*.tfvars` does not match a name ending `.tfvars.example`. It is
+# the file you copy, and it carries no value of yours.
+#
+# terraform.tfvars is named on its own line as well as covered by the glob
+# below, so that narrowing the glob later - to keep a committed prod.tfvars,
+# say - cannot take the one file that always holds your own values with it.
+terraform.tfvars
+*.tfvars
+*.tfvars.json
+*.tfstate
+*.tfstate.*
+*.tfplan
+.terraform/
+.terraform.tfstate.lock.info
+
+# .terraform.lock.hcl IS DELIBERATELY ABSENT FROM THE LIST ABOVE, and that is
+# the one place this file disagrees with the repository the kit is cut from.
+#
+# No lock file ships with the kit, because a lock file records provider hashes
+# for the platforms it was generated on: one cut on a maintainer's machine
+# would fail `terraform init` for anyone on a different operating system. Your
+# first `terraform init` writes one for your platforms.
+#
+# That file is yours, and committing it is what makes your own applies
+# repeatable - so it is not ignored here. The kit's repository ignores it for
+# exactly the opposite reason: so that ours never reaches you.
+
+# Python droppings from running the console or the listener out of this tree.
+__pycache__/
+*.py[cod]
+
+.DS_Store

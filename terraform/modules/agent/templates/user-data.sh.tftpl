@@ -1,0 +1,248 @@
+#!/bin/bash
+# Bootstraps the Signal Box agent box on Amazon Linux 2023: fetch the kit, run
+# its own installer, and stop. Everything this box becomes is decided by
+# install/agent-box.sh, which is the same script a customer runs by hand.
+#
+# `set -x`, and nothing redirects it: cloud-init captures this script's output
+# into /var/log/cloud-init-output.log, which is where someone debugging a box
+# that came up wrong will look. A log file of our own would be a second place
+# to know about, and would empty the first one.
+#
+# IT WAITS FOR AN ADDRESS AND THEN GUESSES NOTHING. The two reasons this script
+# fails - no egress, or a repository it may not read - were once told apart by
+# matching git's wording, and that cannot be made correct. Run against a
+# blackholed address, an SSH clone prints
+#
+#     ssh: connect to host 192.0.2.1 port 22: Operation timed out
+#     fatal: Could not read from remote repository.
+#
+#     Please make sure you have the correct access rights
+#     and the repository exists.
+#
+# and a refused key prints the same last four lines with `Permission denied
+# (publickey).` in place of the timeout. A pattern matching the tail calls a
+# transient first-boot outage an authentication failure and sends the reader
+# away from the layer that is actually broken. So the one question that CAN be
+# answered exactly is answered exactly, from the instance metadata service, and
+# the other is not answered at all.
+#
+# This literal quotation lives in a COMMENT on purpose: the failure messages
+# below paraphrase it, so that none of its strings appears anywhere in this
+# script's executable lines - which is what makes a pattern matching git's
+# wording impossible to reintroduce without putting one back.
+#
+# EACH FAILURE NAMES ONLY ITS OWN CAUSES. There are two places this can stop -
+# installing git, and cloning the kit - and they do not share an explanation. A
+# failed package install has nothing whatever to do with the repository URL, and
+# telling its reader to check that URL is the same wrong-layer misdirection as
+# reading a verdict out of git's stderr.
+#
+# AND ONE PLACE RANKS THEM: the address line, which is the only measurement
+# there is. The clone's two causes used to be introduced with "check them in
+# this order", which contradicted that line whenever no address had appeared -
+# the head said egress was the more plausible cause and the list then put the
+# repository first. Two answers in one message is the defect this script has
+# twice been corrected for, so the list no longer ranks at all rather than
+# ranking conditionally: one source of truth, and no branch to get wrong.
+set -euxo pipefail
+
+IMDS=http://169.254.169.254/latest
+
+# Five knobs with defaults, so that this script can be driven without editing it
+# - the same reason install/target.sh honours SIGNALBOX_ROOT. cloud-init sets
+# none of them, so a real boot gets exactly the values written here, and these
+# defaults are checked before the kit is published so that a value convenient
+# for an unattended exercise cannot drift into what a customer boots.
+KIT="$${KIT:-/opt/signalbox-kit}"
+ADDRESS_WAIT_ATTEMPTS="$${ADDRESS_WAIT_ATTEMPTS:-60}"
+#: THE TWO FETCH BUDGETS DIFFER, AND THE ASYMMETRY IS THE POINT. Installing git
+#: is the first thing here that uses egress end to end, so it is what absorbs
+#: everything that is not ready the instant an address is associated: route
+#: propagation, the resolver warming up, a repository mirror being chosen. The
+#: clone runs afterwards, by which time a download has already succeeded over
+#: the same path - so a short budget there is right, and it is what makes a URL
+#: or credentials problem surface in seconds instead of minutes.
+PACKAGE_ATTEMPTS="$${PACKAGE_ATTEMPTS:-12}"
+FETCH_ATTEMPTS="$${FETCH_ATTEMPTS:-5}"
+RETRY_SLEEP_S="$${RETRY_SLEEP_S:-5}"
+
+# --- 1. wait for this instance's public address -------------------------------
+#
+# THE ONE THING WORTH WAITING FOR, AND IT IS DIRECTLY OBSERVABLE. This subnet
+# auto-assigns no public address; terraform associates an Elastic IP a moment
+# after the instance reaches `running`, which may well be after cloud-init has
+# got here. Until then this box can reach nothing, and a fetch would fail for a
+# reason that fixes itself.
+#
+# The metadata service answers this question without egress, without a hostname
+# written into a customer's bootstrap that their network may block, and without
+# interpreting anybody's error message: `meta-data/public-ipv4` is absent until
+# an address is associated and present the moment one is. IMDSv2, because that
+# is what Amazon Linux 2023 requires by default.
+#
+# WHAT IT DOES NOT TELL US, which is why the messages below are worded as they
+# are: an associated address is not a working path. It says nothing about the
+# subnet's route table, about egress rules on the security group, or about DNS.
+# It rules out the usual first-boot blocker and nothing else.
+public_ipv4() {
+  token="$(curl -fsS --max-time 5 -X PUT "$${IMDS}/api/token" \
+    -H 'X-aws-ec2-metadata-token-ttl-seconds: 300')" || return 1
+  curl -fsS --max-time 5 -H "X-aws-ec2-metadata-token: $${token}" \
+    "$${IMDS}/meta-data/public-ipv4"
+}
+
+PUBLIC_IP=""
+attempt=0
+while [ "$${attempt}" -lt "$${ADDRESS_WAIT_ATTEMPTS}" ]; do
+  PUBLIC_IP="$(public_ipv4 || true)"
+  if [ -n "$${PUBLIC_IP}" ]; then
+    break
+  fi
+  attempt=$((attempt + 1))
+  sleep "$${RETRY_SLEEP_S}"
+done
+
+# MEASURED, NEVER GUESSED - and stated as exactly what was measured. "Egress is
+# less likely" was the wording here and it was an overclaim: an address in the
+# metadata service proves no route, no security-group egress and no DNS, so on a
+# box whose route table is broken that sentence sent the reader away from the
+# fault. This is the same mistake as reading a verdict out of git's stderr, and
+# it is worth as much care.
+if [ -n "$${PUBLIC_IP}" ]; then
+  ADDRESS_FACT="an Elastic IP is associated with this instance ($${PUBLIC_IP}), which rules out the usual first-boot blocker; it proves nothing about the route table, security-group egress or DNS, so egress is still possible"
+else
+  ADDRESS_FACT="no public address appeared within the wait, or the metadata service could not be read, so egress is the more plausible cause"
+fi
+echo "address check: $${ADDRESS_FACT}"
+
+# --- 2. fetch, and let each failure explain only itself ------------------------
+
+# The two lines both failures share: what stopped, and the one thing measured.
+fail_head() {
+  echo ""
+  echo "SIGNAL BOX BOOTSTRAP FAILED: $${1}."
+  echo ""
+  echo "  address: $${ADDRESS_FACT}"
+}
+
+# A PACKAGE INSTALL HAS NOTHING TO DO WITH THE REPOSITORY. This message does not
+# mention it, and a test asserts that it does not.
+fail_install() {
+  {
+    fail_head "could not install git"
+    cat <<'INSTALLEOF'
+
+dnf could not install git, which this box needs before it can fetch anything.
+The failing command's own output is above and is the first thing to read.
+
+What this is, in order of likelihood:
+
+  1. Egress from this subnet. dnf is the first thing here that uses the network
+     end to end, so it is also the first thing that notices the path is not
+     working: the route table, the security group's egress rules, or DNS. The
+     address line above is evidence about one of those and not the others.
+
+  2. The distribution's repositories - a mirror that is down, or a repository
+     configuration this image was built with.
+
+Nothing about the kit's own settings is involved at this stage: this box has not
+tried to reach the kit yet.
+INSTALLEOF
+  } >&2
+  exit 1
+}
+
+fail_clone() {
+  {
+    fail_head "could not clone the kit"
+    echo '  from:    ${kit_repo_url} (ref ${kit_ref})'
+    cat <<'FAILEOF'
+
+The failing command's own output is above, and is the first thing to read. Two
+causes do this and they are not alike. They are numbered for reference and NOT
+in order of likelihood: the address line above is the only evidence here about
+which of the two this is, and nothing else in this message ranks them.
+
+  1. kit_repo_url, or the credentials it needs. The setting's default is a
+     public repository, which needs none; a URL of your own may need
+     credentials this box does not have, and a private repository cannot be
+     cloned at all without them. Give a URL this box can clone with no
+     interactive credentials - a mirror it may read, an internal git host, or a
+     URL carrying a token - or clone the kit onto this box yourself and run
+     install/agent-box.sh, which is all this script does.
+
+  2. Egress from this subnet, or to this particular host. A package was
+     downloaded earlier in this script, so a path of some kind existed then -
+     but that says nothing about reaching THIS host, over this protocol,
+     through whatever proxy or firewall sits in front of it.
+
+NOTHING HERE IS CLASSIFIED FROM git's WORDING, deliberately. An SSH clone that
+only timed out ends with the identical closing couplet to one whose key was
+refused - git cannot tell you which, so neither can this script. A verdict read
+out of that would name the wrong layer with complete confidence, and being sent
+to the wrong layer is worse than being handed both possibilities to check.
+FAILEOF
+  } >&2
+  exit 1
+}
+
+# `retry <attempts> <command>...`, so that the two budgets above are the
+# caller's decision rather than one number shared by things that are not alike.
+retry() {
+  ceiling="$1"
+  shift
+  attempt=0
+  while true; do
+    status=0
+    "$@" || status=$?
+    if [ "$${status}" -eq 0 ]; then
+      return 0
+    fi
+    attempt=$((attempt + 1))
+    if [ "$${attempt}" -ge "$${ceiling}" ]; then
+      echo "giving up after $${attempt} attempts: $*" >&2
+      return 1
+    fi
+    sleep "$${RETRY_SLEEP_S}"
+  done
+}
+
+fetch_kit() {
+  # From scratch on every attempt: a clone that failed part way leaves a
+  # directory behind, and the next `git clone` into it would fail for a reason
+  # that has nothing to do with either cause above.
+  rm -rf "$${KIT}"
+  # GIT_TERMINAL_PROMPT=0 so that a repository needing credentials FAILS rather
+  # than blocking on a prompt nobody will ever answer. There is no terminal
+  # here; without it, a private repository can hang this bootstrap instead of
+  # ending it.
+  GIT_TERMINAL_PROMPT=0 \
+    git clone --depth 1 --branch '${kit_ref}' '${kit_repo_url}' "$${KIT}"
+}
+
+# AMAZON LINUX 2023 SHIPS NO git. One package, from the distribution's own
+# repository; the kit's install scripts install nothing themselves.
+if ! retry "$${PACKAGE_ATTEMPTS}" dnf -y install git; then
+  fail_install
+fi
+
+if ! retry "$${FETCH_ATTEMPTS}" fetch_kit; then
+  fail_clone
+fi
+
+# One --target per entry, rendered from the plan rather than typed, in the
+# three-field form install/agent-box.sh parses. The addresses are pinned by
+# terraform before any instance boots, so this list is complete on first boot
+# and does not depend on what has come up yet.
+TARGET_ARGS=()
+%{ for t in targets ~}
+TARGET_ARGS+=( --target '${t.name}:${t.host}:${t.port}' )
+%{ endfor ~}
+
+# --allow-cidr is belt as well as braces: the security group already admits
+# nothing else, and this adds the same restriction on the host if the host has
+# any of the three firewall tools. It is a no-op, loudly, where it does not.
+"$${KIT}/install/agent-box.sh" \
+  --port '${console_port}' \
+  --allow-cidr '${admin_cidr}' \
+  "$${TARGET_ARGS[@]}"
